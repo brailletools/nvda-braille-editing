@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install ruff
+      - run: ruff check .
+
+  # engine.py is the only part of the addon that's actually importable/testable
+  # outside NVDA (see CLAUDE.md) -- test it for real against liblouis on both the
+  # addon's target platform (Windows) and Linux.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: >-
+          pip install pytest
+          "liblouis-env @ git+https://github.com/brailletools/liblouis-env.git@v0.1.0#subdirectory=python"
+      - run: pytest tests/
+
+  # The rest of the addon (__init__.py, patch.py, translator.py, wordcontext.py)
+  # imports NVDA-only modules and can't be executed or unit-tested here -- see
+  # CLAUDE.md and MANUAL_TESTING.md. This only catches syntax errors.
+  syntax-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m py_compile addon/globalPlugins/brailleEditing/*.py

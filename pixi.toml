@@ -1,0 +1,29 @@
+[workspace]
+name = "nvda-braille-editing"
+version = "0.1.0"
+description = "NVDA global plugin: live self-correcting contracted braille editing"
+channels = ["conda-forge"]
+platforms = ["osx-arm64", "linux-64", "win-64"]
+
+[dependencies]
+python = ">=3.11"
+pip = "*"
+
+[pypi-dependencies]
+# Path dependency during local development — switch to the git+tag form below
+# once https://github.com/brailletools/liblouis-env has a pushed, tagged commit:
+# liblouis-env = { git = "https://github.com/brailletools/liblouis-env.git", tag = "v0.1.0", subdirectory = "python" }
+liblouis-env = { path = "../liblouis-env/python", editable = true }
+
+[feature.dev.dependencies]
+ruff = "*"
+pytest = "*"
+
+[feature.dev.tasks]
+test = "pytest tests/"
+
+[environments]
+dev = ["dev"]
+
+[tasks]
+lint = "ruff check ."
