@@ -79,6 +79,11 @@ fine) to test in.
       word. Confirm zero behavior change -- `kb:backspace`/`kb:delete` are bound
       globally too, so this needs checking outside text fields as well.
 
+- [ ] With the NVDA log level set to "input/output", snap once with each of the four
+      keys, and type a cell that rewrites earlier text. Confirm each moves or deletes
+      exactly the expected number of characters, and that the log shows no further
+      `Input: kb...` entries or runaway repeats caused by the keys the addon sends.
+
 ## Scope / fallback correctness
 
 - [ ] Switch the braille input table to an **uncontracted** one. Confirm typing behaves

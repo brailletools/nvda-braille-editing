@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import api
 import brailleInput
-import inputCore
 import keyboardHandler
 import textInfos
 
@@ -116,9 +115,17 @@ def getLiveWordFor(obj) -> _LiveWord | None:
 	return None
 
 
+def _sendKey(name: str) -> None:
+	"""Send a key straight to the application. inputCore.manager.emulateGesture must not
+	be used here: it looks up scripts first, so backspace, delete and the arrows would
+	come back to this addon's own global bindings (see __init__.py).
+	"""
+	keyboardHandler.KeyboardInputGesture.fromName(name).send()
+
+
 def _applyCorrection(handler, correction: engine.Correction) -> None:
 	for _ in range(correction.delete_count):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName("backspace"))
+		_sendKey("backspace")
 	if correction.insert_text:
 		handler.sendChars(correction.insert_text)
 
@@ -267,7 +274,7 @@ def handleArrowKey(direction: str) -> bool:
 	extraPresses = abs(snappedOffset - naturalOffset)
 	gestureName = "rightArrow" if direction == "right" else "leftArrow"
 	for _ in range(1 + extraPresses):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName(gestureName))
+		_sendKey(gestureName)
 	live.caretCellIndex = cellIndex
 	live.caretCharOffset = snappedOffset
 	return True
@@ -294,7 +301,7 @@ def handleDeleteKey(direction: str) -> bool:
 	deleteCount = abs(snappedOffset - live.caretCharOffset)
 	gestureName = "backspace" if direction == "left" else "delete"
 	for _ in range(deleteCount):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName(gestureName))
+		_sendKey(gestureName)
 
 	if direction == "left":
 		live.cells = live.cells[:cellIndex] + live.cells[live.caretCellIndex :]
