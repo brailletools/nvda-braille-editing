@@ -132,3 +132,18 @@ def test_key_passed_through_in_uncontracted_mode_stops_tracking(wordcontext, nvd
 	assert not getattr(wordcontext, key)("left")
 
 	assert wordcontext._liveWord is None
+
+
+class _SameControl:
+	"""Like NVDAObject: separate instances for one control compare equal."""
+
+	def __eq__(self, other):
+		return isinstance(other, _SameControl)
+
+
+def test_live_word_is_found_through_another_instance_of_the_object(wordcontext, nvda):
+	nvda.focus = _SameControl()
+	live = _track(wordcontext, nvda, 4, 9)
+
+	assert wordcontext.getLiveWordFor(_SameControl()) is live
+	assert wordcontext.getLiveWordFor(object()) is None

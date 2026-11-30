@@ -110,7 +110,7 @@ def getLiveWordFor(obj) -> _LiveWord | None:
 	Read-only accessor for other modules (brailleEcho.py) -- keeps `_liveWord`
 	itself module-private.
 	"""
-	if _liveWord is not None and _liveWord.focusObj is obj:
+	if _liveWord is not None and _liveWord.focusObj == obj:
 		return _liveWord
 	return None
 
