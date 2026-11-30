@@ -42,6 +42,18 @@ def test_imports_region_from_either_braille_layout(nvda, layout):
 	assert issubclass(brailleEcho.RawCellRegion, _Region)
 
 
+def test_other_import_failures_are_not_hidden(nvda):
+	"""A packaged layout without Region is broken, not the 2024.1 layout."""
+	nvda.install(
+		_module("braille", __path__=[], Region=_Region),
+		_module("braille.regions", __path__=[]),
+		_module("braille.regions.base"),
+	)
+
+	with pytest.raises(ImportError):
+		nvda.load("brailleEcho")
+
+
 @pytest.fixture
 def brailleEcho(nvda):
 	nvda.install(*_nvda2024Braille())

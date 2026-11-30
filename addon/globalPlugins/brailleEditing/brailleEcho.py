@@ -26,7 +26,10 @@ from . import wordcontext
 try:
 	# NVDA versions where `braille` is a package.
 	from braille.regions.base import Region
-except ImportError:
+except ModuleNotFoundError as error:
+	# Any other missing module means a broken import that should show up in NVDA's log.
+	if error.name not in ("braille.regions", "braille.regions.base"):
+		raise
 	# NVDA 2024.1, where `braille` is a single module.
 	from braille import Region
 
