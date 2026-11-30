@@ -12,7 +12,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - run: pip install ruff
+      # the version in pixi.lock: newer releases turn on more rules by default
+      - run: pip install ruff==0.15.21
       - run: ruff check .
 
   # engine.py is the only part of the addon that's actually importable/testable
@@ -31,7 +32,7 @@ jobs:
           python-version: "3.11"
       - run: >-
           pip install pytest
-          "liblouis-env @ git+https://github.com/brailletools/liblouis-env.git@v0.1.0#subdirectory=python"
+          "liblouis-env @ git+https://github.com/brailletools/liblouis-env.git@v0.1.1#subdirectory=python"
       - run: pytest tests/
 
   # The rest of the addon (__init__.py, patch.py, translator.py, wordcontext.py)
