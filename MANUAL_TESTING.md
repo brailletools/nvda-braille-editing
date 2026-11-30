@@ -64,21 +64,25 @@ fine) to test in.
       same way -- confirm this is indistinguishable from normal one-character-at-a-time
       arrow movement (the addon should never change behavior when there's nothing to
       snap).
-- [ ] Arrow around generally in other applications/contexts (menus, lists, dialogs) with
-      the addon enabled but no live-tracked word (i.e. you haven't just been
-      braille-typing). Confirm zero behavior change and no perceptible lag -- `kb:
-      leftArrow`/`kb:rightArrow` are bound globally by this addon, so this needs
-      checking outside text fields too, not just inside them.
+- [ ] **Check first.** In an edit field (Notepad), with no live-tracked word, press left,
+      right, Backspace and Delete. Confirm NVDA speaks exactly as it does with the addon
+      disabled, and that a braille display follows the caret. The addon binds these keys
+      only on editable text and calls NVDA's own caret scripts when there is nothing to
+      snap (`snapKeys.py`).
+- [ ] In browse mode (a web page), arrow left and right. Confirm browse-mode navigation
+      is unchanged. Repeat in focus mode in a web form field, and in menus, lists and
+      dialogs.
+- [ ] Repeat the first check in other editors you use (Word, a browser text area, a
+      terminal). Some may normally handle these keys with scripts of their own, which the
+      addon's bindings would take over: note any difference.
+- [ ] Known gap: after a *snapped* arrow, Backspace or Delete, the addon sends the keys
+      itself and nothing is spoken. Note how this sounds and whether braille follows.
 - [ ] Right after typing or editing a contracted word, place the caret right after it
       and press Backspace once. Confirm it removes the whole contraction's expansion in
       one press, not one character. Same check with Delete, caret placed right before
       the contraction.
 - [ ] Backspace/Delete through a plain, uncontracted word -- confirm normal
       one-character-at-a-time deletion, unchanged from stock NVDA.
-- [ ] Backspace/Delete generally in other applications/contexts with no live-tracked
-      word. Confirm zero behavior change -- `kb:backspace`/`kb:delete` are bound
-      globally too, so this needs checking outside text fields as well.
-
 - [ ] With the NVDA log level set to "input/output", snap once with each of the four
       keys, and type a cell that rewrites earlier text. Confirm each moves or deletes
       exactly the expected number of characters, and that the log shows no further
@@ -89,9 +93,16 @@ fine) to test in.
 - [ ] Same, but use a single plain (non-snapping) Backspace or Delete before typing
       the next cell. Confirm no text is corrupted. (The addon stops tracking the word
       after such a delete, so the next Backspace/Delete is also a plain one.)
-- [ ] Known gap: Home/End, up/down, Ctrl+arrows, routing keys, mouse clicks and
-      PC-keyboard typing do not update the tracked word. Move the caret that way within
-      the same field, then type a cell, and note any corruption.
+- [ ] Type a contracted word without a space, move the caret with Home/End, up/down,
+      Ctrl+arrows, a routing key or the mouse, or type on the PC keyboard, then type a cell
+      or arrow. Confirm no text is corrupted. (The addon compares its tracked word with the
+      text at the caret and reads the screen again when they differ.)
+- [ ] Type cells quickly in a slow application (a web editor, remote desktop). That same
+      comparison reads the screen, which may not yet show the addon's last correction.
+      Watch for wrong expansions or lost contractions.
+- [ ] Type "tg" then "r" at the end of a line, before an existing space, and just before
+      another word. Confirm each still becomes "together": if the comparison wrongly
+      fails, the addon re-reads the word and the contraction may not grow.
 
 ## Scope / fallback correctness
 
@@ -131,8 +142,7 @@ docstring. Just answering one question: does overriding `getBrailleRegions()` vi
 - [ ] On NVDA 2024.1, confirm the addon loads with no import error in the log.
 - [ ] With a word still being typed (no space yet), move focus away and back so the
       raw cells are shown, then type and arrow. Confirm no error is logged from
-      `handleCaretMove`, and note whether the displayed cells refresh after each cell
-      (the region keeps the cell list it was created with, so they may not).
+      `handleCaretMove`, and that the displayed cells refresh after each cell.
 - [ ] Begin typing a multi-cell contraction (e.g. the "tg"/"tgr" example above).
       Confirm the display shows *only* the raw cells you've pressed so far (as
       literal braille dot patterns, not any translated print guess), updating after

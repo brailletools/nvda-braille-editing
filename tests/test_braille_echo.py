@@ -80,3 +80,22 @@ def test_raw_cell_region_identifies_its_object(brailleEcho, monkeypatch):
 	(region,) = obj.getBrailleRegions()
 
 	assert region.obj is obj
+
+
+def test_raw_cell_region_shows_the_cells_as_they_change(brailleEcho, monkeypatch):
+	live = types.SimpleNamespace(cells=[30])
+	state = {"live": live}
+	monkeypatch.setattr(brailleEcho.wordcontext, "getLiveWordFor", lambda o: state["live"])
+	(region,) = brailleEcho.LiveWordBrailleOverlay().getBrailleRegions()
+	region.update()
+	assert region.brailleCells == [30]
+
+	# Editing assigns a new list rather than changing the old one.
+	live.cells = [30, 27]
+	region.update()
+	assert region.brailleCells == [30, 27]
+
+	# The word is finished.
+	state["live"] = None
+	region.update()
+	assert region.brailleCells == [30, 27]

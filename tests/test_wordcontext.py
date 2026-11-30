@@ -7,6 +7,8 @@ the clean caret offsets are 0, 1, 2 and 9.
 
 from __future__ import annotations
 
+import types
+
 import pytest
 
 X, T, G, R = 45, 30, 27, 23
@@ -21,12 +23,21 @@ class _PrefixTranslator:
 def wordcontext(nvda, monkeypatch):
 	module = nvda.load("wordcontext")
 	monkeypatch.setattr(module, "_getTranslator", _PrefixTranslator)
+	#: The text before and after the real caret in the current word.
+	nvda.screen = ("", "")
+
+	def getWordTextInfos(obj):
+		pre, post = nvda.screen
+		return types.SimpleNamespace(text=pre), types.SimpleNamespace(text=post)
+
+	monkeypatch.setattr(module, "_getWordTextInfos", getWordTextInfos)
 	return module
 
 
 def _track(wordcontext, nvda, cellIndex, charOffset):
 	live = wordcontext._LiveWord([X, T, G, R], "xtogether", cellIndex, charOffset, nvda.focus)
 	wordcontext._liveWord = live
+	nvda.screen = ("xtogether"[:charOffset], "xtogether"[charOffset:])
 	return live
 
 
@@ -92,6 +103,7 @@ def test_snap_after_plain_arrow_move_starts_from_the_new_caret(wordcontext, nvda
 	_track(wordcontext, nvda, 1, 1)
 
 	assert not wordcontext.handleArrowKey("right")
+	nvda.screen = ("xt", "ogether")
 	assert wordcontext.handleArrowKey("right")
 
 	assert nvda.sent == ["rightArrow"] * 7
@@ -147,3 +159,55 @@ def test_live_word_is_found_through_another_instance_of_the_object(wordcontext, 
 
 	assert wordcontext.getLiveWordFor(_SameControl()) is live
 	assert wordcontext.getLiveWordFor(object()) is None
+
+
+@pytest.mark.parametrize(
+	"screen",
+	[
+		# The caret moved within the word (a click, or Home).
+		("", "xtogether"),
+		# The text changed (PC-keyboard typing).
+		("xtZ", "ogether"),
+		# The caret is in another word (up/down).
+		("an", "other"),
+		# Only the end of the tracked word is left before the caret.
+		("t", "ogether"),
+	],
+)
+@pytest.mark.parametrize("key", ["handleArrowKey", "handleDeleteKey"])
+def test_key_does_nothing_with_a_word_that_no_longer_matches(wordcontext, nvda, key, screen):
+	_track(wordcontext, nvda, 2, 2)
+	nvda.screen = screen
+
+	assert not getattr(wordcontext, key)("right")
+
+	assert nvda.sent == []
+	assert wordcontext._liveWord is None
+
+
+@pytest.mark.parametrize(
+	("text", "offset", "screen"),
+	[
+		("xtogether", 2, ("xt", "ogether")),
+		# The word unit includes the space after the word.
+		("xtogether", 9, ("xtogether", " ")),
+		# The tracked text starts in the previous word.
+		("an xt", 5, ("xt", "")),
+	],
+)
+def test_matching_word_is_kept_for_the_next_cell(wordcontext, nvda, monkeypatch, text, offset, screen):
+	live = wordcontext._LiveWord([X, T], text, 2, offset, nvda.focus)
+	wordcontext._liveWord = live
+	nvda.screen = screen
+	monkeypatch.setattr(wordcontext, "_beginWord", lambda handler: pytest.fail("re-read the word"))
+
+	assert wordcontext._ensureLiveWord(nvda.handler) is live
+
+
+def test_stale_word_is_read_again_before_the_next_cell(wordcontext, nvda, monkeypatch):
+	_track(wordcontext, nvda, 4, 9)
+	nvda.screen = ("an", "")
+	fresh = object()
+	monkeypatch.setattr(wordcontext, "_beginWord", lambda handler: fresh)
+
+	assert wordcontext._ensureLiveWord(nvda.handler) is fresh

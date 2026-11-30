@@ -97,10 +97,29 @@ def _beginWord(handler) -> _LiveWord | None:
 	)
 
 
+def _matchesScreen(live: _LiveWord, obj) -> bool:
+	"""Whether the text around the real caret is still what `live` says it is. The caret
+	or text can change without this addon seeing it (Home/End, up/down, the mouse,
+	routing keys, PC-keyboard typing), and editing from a stale word corrupts text.
+	"""
+	infos = _getWordTextInfos(obj)
+	if infos is None:
+		return False
+	preText, postText = infos[0].text, infos[1].text
+	head = live.text[: live.caretCharOffset]
+	tail = live.text[live.caretCharOffset :]
+	# The tracked text can start in the word before this one (the word unit at the very
+	# end of a text may be the previous word), so allow extra text up to a space.
+	extra = head[: len(head) - len(preText)]
+	sameHead = head.endswith(preText) and (not extra or extra[-1].isspace())
+	# A word unit may or may not include the whitespace after the word.
+	return sameHead and postText.rstrip() == tail.rstrip()
+
+
 def _ensureLiveWord(handler) -> _LiveWord | None:
 	global _liveWord
 	obj = api.getFocusObject()
-	if _liveWord is None or _liveWord.focusObj != obj:
+	if _liveWord is None or _liveWord.focusObj != obj or not _matchesScreen(_liveWord, obj):
 		_liveWord = _beginWord(handler)
 	return _liveWord
 
@@ -118,7 +137,7 @@ def getLiveWordFor(obj) -> _LiveWord | None:
 def _sendKey(name: str) -> None:
 	"""Send a key straight to the application. inputCore.manager.emulateGesture must not
 	be used here: it looks up scripts first, so backspace, delete and the arrows would
-	come back to this addon's own global bindings (see __init__.py).
+	come back to this addon's own bindings (see snapKeys.py).
 	"""
 	keyboardHandler.KeyboardInputGesture.fromName(name).send()
 
@@ -215,8 +234,8 @@ def handleErase(handler) -> bool:
 
 def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandler"] | None:
 	"""Shared precondition for handleArrowKey/handleDeleteKey: there must be
-	live-tracked word state for the current focus object and an active contracted
-	table. Deliberately narrow, same reasoning in both callers: reconstructing this
+	live-tracked word state for the current focus object that still matches the screen,
+	and an active contracted table. Deliberately narrow, same reasoning in both callers: reconstructing this
 	for arbitrary untouched text on every keystroke everywhere would be a much
 	larger, unverified surface for a feature that matters most right where you're
 	already editing.
@@ -224,7 +243,8 @@ def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandl
 	live = _liveWord
 	if live is None:
 		return None
-	if live.focusObj != api.getFocusObject():
+	obj = api.getFocusObject()
+	if live.focusObj != obj or not _matchesScreen(live, obj):
 		return None
 	handler = brailleInput.handler
 	if handler is None or not handler.table.contracted:

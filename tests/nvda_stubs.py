@@ -52,6 +52,10 @@ class FakeNVDA:
 		manager = types.SimpleNamespace(emulateGesture=lambda g: nvda.emulated.append(g.name))
 		self.install(
 			_module("api", getFocusObject=lambda: nvda.focus),
+			_module("baseObject", ScriptableObject=type("ScriptableObject", (), {})),
+			_module("editableText", EditableText=type("EditableText", (), {})),
+			_module("globalPluginHandler", GlobalPlugin=type("GlobalPlugin", (), {})),
+			_module("logHandler", log=types.SimpleNamespace(error=lambda *args, **kwargs: None)),
 			_module("brailleInput", handler=self.handler),
 			_module("inputCore", manager=manager),
 			_module("keyboardHandler", KeyboardInputGesture=KeyboardInputGesture),

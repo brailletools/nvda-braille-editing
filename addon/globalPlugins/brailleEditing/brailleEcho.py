@@ -32,7 +32,7 @@ except ImportError:
 
 
 class RawCellRegion(Region):
-	"""Displays a fixed sequence of raw braille cell values directly -- no
+	"""Displays the raw braille cell values of `obj`'s live-tracked word directly -- no
 	print->braille translation, since these are already dot-pattern values (the
 	same representation `engine.py`'s `cells` lists use), not print text.
 	"""
@@ -44,6 +44,11 @@ class RawCellRegion(Region):
 		self._cells = cells
 
 	def update(self):
+		# Editing replaces the live word's cell list, so look it up again each time. With
+		# no live word left, keep showing the last cells until NVDA rebuilds the regions.
+		live = wordcontext.getLiveWordFor(self.obj)
+		if live is not None:
+			self._cells = live.cells
 		self.brailleCells = list(self._cells)
 		self.rawText = "".join(chr(0x2800 | c) for c in self._cells)
 		self.brailleCursorPos = len(self._cells)
