@@ -21,9 +21,14 @@ confirmed to work at all.
 
 from __future__ import annotations
 
-from braille.regions.base import Region
-
 from . import wordcontext
+
+try:
+	# NVDA versions where `braille` is a package.
+	from braille.regions.base import Region
+except ImportError:
+	# NVDA 2024.1, where `braille` is a single module.
+	from braille import Region
 
 
 class RawCellRegion(Region):
