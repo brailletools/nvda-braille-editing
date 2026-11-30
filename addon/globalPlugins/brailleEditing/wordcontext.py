@@ -233,11 +233,11 @@ def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandl
 
 
 def _snapBoundary(live: _LiveWord, handler, delta: int) -> tuple[int, int] | None:
-	"""Return (cellIndex, charOffset) of the nearest contraction boundary strictly
-	beyond the natural one-character move/delete in the direction `delta` (+1
-	right, -1 left), or None if that natural position is off the end of the tracked
-	word or already a clean boundary -- callers should fall back to the plain
-	single-character gesture in either case.
+	"""Return (cellIndex, charOffset) of the contraction boundary where a
+	one-character move/delete in the direction `delta` (+1 right, -1 left) should
+	end up: the natural position if that is already a clean boundary, otherwise the
+	nearest one beyond it. None if the natural position is off the end of the tracked
+	word.
 	"""
 	naturalOffset = live.caretCharOffset + delta
 	if naturalOffset < 0 or naturalOffset > len(live.text):
@@ -245,10 +245,7 @@ def _snapBoundary(live: _LiveWord, handler, delta: int) -> tuple[int, int] | Non
 	translator = _getTranslator()
 	table = handler.table.fileName
 	boundaries = engine.stable_cell_boundaries(live.cells, live.text, translator, table)
-	cellIndex, snappedOffset = engine.snap_offset(naturalOffset, boundaries, prefer_later=(delta > 0))
-	if snappedOffset == naturalOffset:
-		return None
-	return cellIndex, snappedOffset
+	return engine.snap_offset(naturalOffset, boundaries, prefer_later=(delta > 0))
 
 
 def handleArrowKey(direction: str) -> bool:
@@ -258,19 +255,29 @@ def handleArrowKey(direction: str) -> bool:
 	single-character arrow move happen) whenever there's nothing to do here,
 	including whenever the natural single-character move already lands on a clean
 	boundary -- so ordinary uncontracted navigation is never touched.
+
+	When returning False, the tracked caret follows the plain move, or tracking stops
+	if the move can't be followed.
 	"""
 	nav = _liveWordForNavigation()
 	if nav is None:
+		reset()
 		return False
 	live, handler = nav
 
 	delta = 1 if direction == "right" else -1
 	snap = _snapBoundary(live, handler, delta)
 	if snap is None:
+		# The caret is leaving the word.
+		reset()
 		return False
 	cellIndex, snappedOffset = snap
 
 	naturalOffset = live.caretCharOffset + delta
+	if snappedOffset == naturalOffset:
+		live.caretCellIndex = cellIndex
+		live.caretCharOffset = snappedOffset
+		return False
 	extraPresses = abs(snappedOffset - naturalOffset)
 	gestureName = "rightArrow" if direction == "right" else "leftArrow"
 	for _ in range(1 + extraPresses):
@@ -286,15 +293,20 @@ def handleDeleteKey(direction: str) -> bool:
 	one character -- same idea and same narrow scope as handleArrowKey, but removing
 	the span instead of moving the caret over it. Returns False (meaning: let the
 	normal single-character delete happen) whenever there's nothing to snap.
+
+	A plain delete changes the text without telling us which cells now produce it, so
+	returning False also stops tracking the word; the next cell re-reads the screen.
 	"""
 	nav = _liveWordForNavigation()
 	if nav is None:
+		reset()
 		return False
 	live, handler = nav
 
 	delta = -1 if direction == "left" else 1
 	snap = _snapBoundary(live, handler, delta)
-	if snap is None:
+	if snap is None or snap[1] == live.caretCharOffset + delta:
+		reset()
 		return False
 	cellIndex, snappedOffset = snap
 
@@ -316,6 +328,6 @@ def handleDeleteKey(direction: str) -> bool:
 
 
 def reset() -> None:
-	"""Clear all tracked state. Called on patch removal and on focus loss."""
+	"""Clear all tracked state."""
 	global _liveWord
 	_liveWord = None

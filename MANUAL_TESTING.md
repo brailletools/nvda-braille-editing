@@ -84,6 +84,15 @@ fine) to test in.
       exactly the expected number of characters, and that the log shows no further
       `Input: kb...` entries or runaway repeats caused by the keys the addon sends.
 
+- [ ] Type a contracted word without a space, arrow one plain character at a time,
+      then type a cell. Confirm the edit lands where the caret actually is.
+- [ ] Same, but use a single plain (non-snapping) Backspace or Delete before typing
+      the next cell. Confirm no text is corrupted. (The addon stops tracking the word
+      after such a delete, so the next Backspace/Delete is also a plain one.)
+- [ ] Known gap: Home/End, up/down, Ctrl+arrows, routing keys, mouse clicks and
+      PC-keyboard typing do not update the tracked word. Move the caret that way within
+      the same field, then type a cell, and note any corruption.
+
 ## Scope / fallback correctness
 
 - [ ] Switch the braille input table to an **uncontracted** one. Confirm typing behaves
