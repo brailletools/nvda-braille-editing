@@ -40,3 +40,32 @@ def test_imports_region_from_either_braille_layout(nvda, layout):
 	brailleEcho = nvda.load("brailleEcho")
 
 	assert issubclass(brailleEcho.RawCellRegion, _Region)
+
+
+@pytest.fixture
+def brailleEcho(nvda):
+	nvda.install(*_nvda2024Braille())
+	return nvda.load("brailleEcho")
+
+
+def test_untracked_object_defers_to_nvdas_default_regions(brailleEcho):
+	class StockObject:
+		"""Like NVDAObject, which defines no getBrailleRegions."""
+
+	class Overlaid(brailleEcho.LiveWordBrailleOverlay, StockObject):
+		pass
+
+	# NotImplementedError is how getFocusRegions is told to build the regions itself.
+	with pytest.raises(NotImplementedError):
+		Overlaid().getBrailleRegions()
+
+
+def test_untracked_object_keeps_an_underlying_override(brailleEcho):
+	class CustomObject:
+		def getBrailleRegions(self, review=False):
+			return ["custom", review]
+
+	class Overlaid(brailleEcho.LiveWordBrailleOverlay, CustomObject):
+		pass
+
+	assert Overlaid().getBrailleRegions(review=True) == ["custom", True]

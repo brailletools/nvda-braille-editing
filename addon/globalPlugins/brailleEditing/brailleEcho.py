@@ -50,12 +50,16 @@ class RawCellRegion(Region):
 class LiveWordBrailleOverlay:
 	"""NVDAObject overlay mixin (injected via chooseNVDAObjectOverlayClasses in
 	__init__.py): shows the raw in-progress cells for this object while this addon
-	is live-tracking a word in it; otherwise falls through to normal NVDAObject
-	behavior via super().
+	is live-tracking a word in it; otherwise leaves NVDA's normal behavior in place.
 	"""
 
 	def getBrailleRegions(self, review=False):
 		live = wordcontext.getLiveWordFor(self)
 		if live is not None:
 			return [RawCellRegion(live.cells)]
-		return super().getBrailleRegions(review=review)
+		# Stock NVDAObject has no getBrailleRegions, but another class may.
+		inherited = getattr(super(), "getBrailleRegions", None)
+		if inherited is None:
+			# Tells NVDA's getFocusRegions to build the regions itself.
+			raise NotImplementedError
+		return inherited(review=review)

@@ -25,8 +25,8 @@ class GlobalPlugin(globalPluginHandler.GlobalPlugin):
 
 	def chooseNVDAObjectOverlayClasses(self, obj, clsList):
 		# Experimental (see brailleEcho.py) -- unconditional for now, since the
-		# overlay's own getBrailleRegions() override is a cheap no-op (falls straight
-		# through to super()) whenever this addon isn't live-tracking a word in
+		# overlay's own getBrailleRegions() override is a cheap no-op (defers to
+		# NVDA's normal behavior) whenever this addon isn't live-tracking a word in
 		# `obj`. Narrowing this to only text-editable objects, the way patch.py's
 		# _shouldHandle narrows input handling, can follow once the hook itself is
 		# confirmed to work on real NVDA.
