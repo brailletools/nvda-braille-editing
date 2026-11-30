@@ -21,6 +21,7 @@ import subprocess
 from functools import lru_cache
 
 from liblouis_env import get_liblouis_tables, get_lou_translate
+from liblouis_env.version import LIBLOUIS_VERSION
 
 UNICODE_BRAILLE_START = 0x2800
 
@@ -33,7 +34,13 @@ def _lou_translate_path() -> str:
 @lru_cache(maxsize=1)
 def _env_with_tables() -> dict[str, str]:
 	env = dict(os.environ)
-	env["LOUIS_TABLE_PATH"] = str(get_liblouis_tables())
+	# Tables must match the binary. A system package may be older than the pinned release
+	# (Ubuntu's was, in CI), and then it is left to find its own tables.
+	version = subprocess.run(
+		[_lou_translate_path(), "--version"], capture_output=True, text=True, check=True
+	).stdout
+	if LIBLOUIS_VERSION in version:
+		env["LOUIS_TABLE_PATH"] = str(get_liblouis_tables())
 	return env
 
 
@@ -42,7 +49,8 @@ def _run(args: list[str], input_text: str) -> str:
 		[_lou_translate_path(), *args],
 		input=input_text,
 		capture_output=True,
-		text=True,
+		# Windows would otherwise use its legacy code page, which has no Braille characters
+		encoding="utf-8",
 		env=_env_with_tables(),
 		check=True,
 	)
