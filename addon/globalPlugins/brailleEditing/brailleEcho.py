@@ -37,8 +37,10 @@ class RawCellRegion(Region):
 	same representation `engine.py`'s `cells` lists use), not print text.
 	"""
 
-	def __init__(self, cells: list[int]):
+	def __init__(self, obj, cells: list[int]):
 		super().__init__()
+		# NVDA reads `.obj` on the last region when the caret moves.
+		self.obj = obj
 		self._cells = cells
 
 	def update(self):
@@ -56,7 +58,7 @@ class LiveWordBrailleOverlay:
 	def getBrailleRegions(self, review=False):
 		live = wordcontext.getLiveWordFor(self)
 		if live is not None:
-			return [RawCellRegion(live.cells)]
+			return [RawCellRegion(self, live.cells)]
 		# Stock NVDAObject has no getBrailleRegions, but another class may.
 		inherited = getattr(super(), "getBrailleRegions", None)
 		if inherited is None:

@@ -69,3 +69,14 @@ def test_untracked_object_keeps_an_underlying_override(brailleEcho):
 		pass
 
 	assert Overlaid().getBrailleRegions(review=True) == ["custom", True]
+
+
+def test_raw_cell_region_identifies_its_object(brailleEcho, monkeypatch):
+	"""BrailleHandler.handleCaretMove reads `.obj` on the last region shown."""
+	obj = brailleEcho.LiveWordBrailleOverlay()
+	live = types.SimpleNamespace(cells=[30, 27])
+	monkeypatch.setattr(brailleEcho.wordcontext, "getLiveWordFor", lambda o: live)
+
+	(region,) = obj.getBrailleRegions()
+
+	assert region.obj is obj

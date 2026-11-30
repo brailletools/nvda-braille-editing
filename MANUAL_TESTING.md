@@ -128,6 +128,11 @@ Proof-of-concept only, not yet part of the addon's real design -- see its module
 docstring. Just answering one question: does overriding `getBrailleRegions()` via
 `chooseNVDAObjectOverlayClasses` actually work at all.
 
+- [ ] On NVDA 2024.1, confirm the addon loads with no import error in the log.
+- [ ] With a word still being typed (no space yet), move focus away and back so the
+      raw cells are shown, then type and arrow. Confirm no error is logged from
+      `handleCaretMove`, and note whether the displayed cells refresh after each cell
+      (the region keeps the cell list it was created with, so they may not).
 - [ ] Begin typing a multi-cell contraction (e.g. the "tg"/"tgr" example above).
       Confirm the display shows *only* the raw cells you've pressed so far (as
       literal braille dot patterns, not any translated print guess), updating after
