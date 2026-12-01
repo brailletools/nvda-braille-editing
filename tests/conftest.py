@@ -18,6 +18,7 @@ sys.path.insert(0, str(_ADDON_PKG_DIR))
 import pytest  # noqa: E402
 
 from fake_translator import CliTranslator  # noqa: E402
+from nvda_stubs import FakeNVDA  # noqa: E402
 
 UEB_G2 = "en-ueb-g2.ctb"
 
@@ -30,3 +31,10 @@ def translator() -> CliTranslator:
 @pytest.fixture(scope="session")
 def table() -> str:
 	return UEB_G2
+
+
+@pytest.fixture
+def nvda(monkeypatch):
+	fake = FakeNVDA(monkeypatch)
+	yield fake
+	fake.unload()

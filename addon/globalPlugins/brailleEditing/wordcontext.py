@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import api
 import brailleInput
-import inputCore
 import keyboardHandler
 import textInfos
 
@@ -98,10 +97,29 @@ def _beginWord(handler) -> _LiveWord | None:
 	)
 
 
+def _matchesScreen(live: _LiveWord, obj) -> bool:
+	"""Whether the text around the real caret is still what `live` says it is. The caret
+	or text can change without this addon seeing it (Home/End, up/down, the mouse,
+	routing keys, PC-keyboard typing), and editing from a stale word corrupts text.
+	"""
+	infos = _getWordTextInfos(obj)
+	if infos is None:
+		return False
+	preText, postText = infos[0].text, infos[1].text
+	head = live.text[: live.caretCharOffset]
+	tail = live.text[live.caretCharOffset :]
+	# The tracked text can start in the word before this one (the word unit at the very
+	# end of a text may be the previous word), so allow extra text up to a space.
+	extra = head[: len(head) - len(preText)]
+	sameHead = head.endswith(preText) and (not extra or extra[-1].isspace())
+	# A word unit may or may not include the whitespace after the word.
+	return sameHead and postText.rstrip() == tail.rstrip()
+
+
 def _ensureLiveWord(handler) -> _LiveWord | None:
 	global _liveWord
 	obj = api.getFocusObject()
-	if _liveWord is None or _liveWord.focusObj != obj:
+	if _liveWord is None or _liveWord.focusObj != obj or not _matchesScreen(_liveWord, obj):
 		_liveWord = _beginWord(handler)
 	return _liveWord
 
@@ -111,14 +129,22 @@ def getLiveWordFor(obj) -> _LiveWord | None:
 	Read-only accessor for other modules (brailleEcho.py) -- keeps `_liveWord`
 	itself module-private.
 	"""
-	if _liveWord is not None and _liveWord.focusObj is obj:
+	if _liveWord is not None and _liveWord.focusObj == obj:
 		return _liveWord
 	return None
 
 
+def _sendKey(name: str) -> None:
+	"""Send a key straight to the application. inputCore.manager.emulateGesture must not
+	be used here: it looks up scripts first, so backspace, delete and the arrows would
+	come back to this addon's own bindings (see snapKeys.py).
+	"""
+	keyboardHandler.KeyboardInputGesture.fromName(name).send()
+
+
 def _applyCorrection(handler, correction: engine.Correction) -> None:
 	for _ in range(correction.delete_count):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName("backspace"))
+		_sendKey("backspace")
 	if correction.insert_text:
 		handler.sendChars(correction.insert_text)
 
@@ -208,8 +234,8 @@ def handleErase(handler) -> bool:
 
 def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandler"] | None:
 	"""Shared precondition for handleArrowKey/handleDeleteKey: there must be
-	live-tracked word state for the current focus object and an active contracted
-	table. Deliberately narrow, same reasoning in both callers: reconstructing this
+	live-tracked word state for the current focus object that still matches the screen,
+	and an active contracted table. Deliberately narrow, same reasoning in both callers: reconstructing this
 	for arbitrary untouched text on every keystroke everywhere would be a much
 	larger, unverified surface for a feature that matters most right where you're
 	already editing.
@@ -217,7 +243,8 @@ def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandl
 	live = _liveWord
 	if live is None:
 		return None
-	if live.focusObj != api.getFocusObject():
+	obj = api.getFocusObject()
+	if live.focusObj != obj or not _matchesScreen(live, obj):
 		return None
 	handler = brailleInput.handler
 	if handler is None or not handler.table.contracted:
@@ -226,11 +253,11 @@ def _liveWordForNavigation() -> tuple[_LiveWord, "brailleInput.BrailleInputHandl
 
 
 def _snapBoundary(live: _LiveWord, handler, delta: int) -> tuple[int, int] | None:
-	"""Return (cellIndex, charOffset) of the nearest contraction boundary strictly
-	beyond the natural one-character move/delete in the direction `delta` (+1
-	right, -1 left), or None if that natural position is off the end of the tracked
-	word or already a clean boundary -- callers should fall back to the plain
-	single-character gesture in either case.
+	"""Return (cellIndex, charOffset) of the contraction boundary where a
+	one-character move/delete in the direction `delta` (+1 right, -1 left) should
+	end up: the natural position if that is already a clean boundary, otherwise the
+	nearest one beyond it. None if the natural position is off the end of the tracked
+	word.
 	"""
 	naturalOffset = live.caretCharOffset + delta
 	if naturalOffset < 0 or naturalOffset > len(live.text):
@@ -238,10 +265,7 @@ def _snapBoundary(live: _LiveWord, handler, delta: int) -> tuple[int, int] | Non
 	translator = _getTranslator()
 	table = handler.table.fileName
 	boundaries = engine.stable_cell_boundaries(live.cells, live.text, translator, table)
-	cellIndex, snappedOffset = engine.snap_offset(naturalOffset, boundaries, prefer_later=(delta > 0))
-	if snappedOffset == naturalOffset:
-		return None
-	return cellIndex, snappedOffset
+	return engine.snap_offset(naturalOffset, boundaries, prefer_later=(delta > 0))
 
 
 def handleArrowKey(direction: str) -> bool:
@@ -251,23 +275,33 @@ def handleArrowKey(direction: str) -> bool:
 	single-character arrow move happen) whenever there's nothing to do here,
 	including whenever the natural single-character move already lands on a clean
 	boundary -- so ordinary uncontracted navigation is never touched.
+
+	When returning False, the tracked caret follows the plain move, or tracking stops
+	if the move can't be followed.
 	"""
 	nav = _liveWordForNavigation()
 	if nav is None:
+		reset()
 		return False
 	live, handler = nav
 
 	delta = 1 if direction == "right" else -1
 	snap = _snapBoundary(live, handler, delta)
 	if snap is None:
+		# The caret is leaving the word.
+		reset()
 		return False
 	cellIndex, snappedOffset = snap
 
 	naturalOffset = live.caretCharOffset + delta
+	if snappedOffset == naturalOffset:
+		live.caretCellIndex = cellIndex
+		live.caretCharOffset = snappedOffset
+		return False
 	extraPresses = abs(snappedOffset - naturalOffset)
 	gestureName = "rightArrow" if direction == "right" else "leftArrow"
 	for _ in range(1 + extraPresses):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName(gestureName))
+		_sendKey(gestureName)
 	live.caretCellIndex = cellIndex
 	live.caretCharOffset = snappedOffset
 	return True
@@ -279,22 +313,27 @@ def handleDeleteKey(direction: str) -> bool:
 	one character -- same idea and same narrow scope as handleArrowKey, but removing
 	the span instead of moving the caret over it. Returns False (meaning: let the
 	normal single-character delete happen) whenever there's nothing to snap.
+
+	A plain delete changes the text without telling us which cells now produce it, so
+	returning False also stops tracking the word; the next cell re-reads the screen.
 	"""
 	nav = _liveWordForNavigation()
 	if nav is None:
+		reset()
 		return False
 	live, handler = nav
 
 	delta = -1 if direction == "left" else 1
 	snap = _snapBoundary(live, handler, delta)
-	if snap is None:
+	if snap is None or snap[1] == live.caretCharOffset + delta:
+		reset()
 		return False
 	cellIndex, snappedOffset = snap
 
 	deleteCount = abs(snappedOffset - live.caretCharOffset)
 	gestureName = "backspace" if direction == "left" else "delete"
 	for _ in range(deleteCount):
-		inputCore.manager.emulateGesture(keyboardHandler.KeyboardInputGesture.fromName(gestureName))
+		_sendKey(gestureName)
 
 	if direction == "left":
 		live.cells = live.cells[:cellIndex] + live.cells[live.caretCellIndex :]
@@ -309,6 +348,6 @@ def handleDeleteKey(direction: str) -> bool:
 
 
 def reset() -> None:
-	"""Clear all tracked state. Called on patch removal and on focus loss."""
+	"""Clear all tracked state."""
 	global _liveWord
 	_liveWord = None
