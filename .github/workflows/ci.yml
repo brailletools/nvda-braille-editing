@@ -32,7 +32,7 @@ jobs:
           python-version: "3.11"
       - run: >-
           pip install pytest
-          "liblouis-env @ git+https://github.com/brailletools/liblouis-env.git@v0.1.1#subdirectory=python"
+          "liblouis-env @ git+https://github.com/brailletools/liblouis-env.git@v0.1.2#subdirectory=python"
       - run: pytest tests/
 
   # The rest of the addon (__init__.py, patch.py, translator.py, wordcontext.py)

@@ -24,6 +24,9 @@ from liblouis_env import get_liblouis_tables, get_lou_translate
 from liblouis_env.version import LIBLOUIS_VERSION
 
 UNICODE_BRAILLE_START = 0x2800
+# The long form: lou_translate up to at least 3.36.0 (Ubuntu's, in CI) rejects -d even
+# though its --help lists it.
+DISPLAY_TABLE = "--display-table=unicode.dis"
 
 
 @lru_cache(maxsize=1)
@@ -65,7 +68,7 @@ class CliTranslator:
 	def forward(self, text: str, table: str) -> list[int]:
 		if not text:
 			return []
-		out = _run(["-f", "-d", "unicode.dis", table], text)
+		out = _run(["-f", DISPLAY_TABLE, table], text)
 		return [ord(ch) - UNICODE_BRAILLE_START for ch in out]
 
 	def backward(self, cells: list[int], table: str, partial: bool = False) -> str:
@@ -74,4 +77,4 @@ class CliTranslator:
 		if not cells:
 			return ""
 		data = "".join(chr(UNICODE_BRAILLE_START + cell) for cell in cells)
-		return _run(["-b", "-d", "unicode.dis", table], data)
+		return _run(["-b", DISPLAY_TABLE, table], data)
